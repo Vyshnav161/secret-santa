@@ -1,0 +1,9 @@
+{
+  "name": "secret-santa",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "type": "module",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "nodemailer": "^6.9.14" }
+}

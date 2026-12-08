@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Santa</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#fdf2f2;margin:0;display:flex;justify-content:center;padding:24px}
+  form{background:#fff;max-width:420px;width:100%;padding:24px;border-radius:12px;box-shadow:0 2px 12px #0002}
+  h1{margin-top:0;color:#b91c1c}
+  label{display:block;margin:16px 0 6px;font-weight:600}
+  input,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:8px;font:inherit}
+  button{margin-top:20px;width:100%;padding:12px;border:0;border-radius:8px;background:#b91c1c;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  #msg{margin-top:16px}
+  .err{color:#b91c1c}.ok{color:#15803d}
+</style>
+</head>
+<body>
+<form id="f">
+  <h1>🎅 Secret Santa</h1>
+  <label for="email">Your email</label>
+  <input id="email" name="email" type="email" required>
+  <label for="wish">What kind of gift do you want?</label>
+  <textarea id="wish" name="wish" rows="4" maxlength="1000" required></textarea>
+  <label for="got_email">Email of the person you got</label>
+  <input id="got_email" name="got_email" type="email" required>
+  <button>Submit</button>
+  <div id="msg"></div>
+</form>
+<script>
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  const r = await fetch('/api/submit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.fromEntries(new FormData(e.target)))
+  });
+  const { message } = await r.json();
+  msg.textContent = message;
+  msg.className = r.ok ? 'ok' : 'err';
+});
+</script>
+</body>
+</html>
