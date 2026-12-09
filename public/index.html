@@ -242,7 +242,7 @@ card.addEventListener('submit', async e => {
     msg.textContent = (r.ok ? '🎄 ' : '') + message;
     msg.className = r.ok ? 'ok' : 'bad';
     if (r.ok){ card.reset(); touched.clear(); lastWishEmoji = '';
-      const br = btn.getBoundingClientRect(); burst(br.left + br.width/2, br.top, 90, { power:11, up:5, emojis:['🎁','🎄','⭐','❄️','🎅','🦌'] });
+      const br = btn.getBoundingClientRect(); burst(br.left + br.width/2, br.top, 30, { power:11, up:5, emojis:['🎁','🎄','⭐','❄️','🎅','🦌'] });
       confettiRain(); jingle(); sleigh(); }
   } catch {
     msg.textContent = 'Network error. Check your connection and try again.'; msg.className = 'bad';
@@ -265,7 +265,7 @@ function fxLoop(){
   for (const p of parts){
     p.vy += p.g; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life--;
     fctx.save(); fctx.globalAlpha = Math.min(1, p.life / 30); fctx.translate(p.x, p.y); fctx.rotate(p.rot);
-    if (p.emoji){ fctx.fillStyle = '#fff'; fctx.shadowColor = 'rgba(255,255,255,.6)'; fctx.shadowBlur = 6; fctx.font = p.size + 'px serif'; fctx.textAlign='center'; fctx.textBaseline='middle'; fctx.fillText(p.emoji, 0, 0); }
+    if (p.emoji){ const sp = sprite(p.emoji); fctx.drawImage(sp, -p.size/2, -p.size/2, p.size, p.size); }
     else if (p.star){ fctx.fillStyle = p.color; fctx.beginPath(); fctx.arc(0,0,p.size,0,Math.PI*2); fctx.fill();
       fctx.globalAlpha *= .35; fctx.beginPath(); fctx.arc(0,0,p.size*3,0,Math.PI*2); fctx.fill(); }
     else { fctx.fillStyle = p.color; fctx.fillRect(-p.size/2, -p.size/4, p.size, p.size/2); }
@@ -273,7 +273,16 @@ function fxLoop(){
   }
   if (parts.length) requestAnimationFrame(fxLoop); else fxRunning = false;
 }
-function addParts(list){ if (reduce) return; parts.push(...list); if (!fxRunning){ fxRunning = true; requestAnimationFrame(fxLoop); } }
+const sprites = new Map();
+function sprite(e){
+  let cv = sprites.get(e); if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
+  x.font = '48px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; // plain glyphs like ❅ render white
+  x.shadowColor = 'rgba(255,255,255,.6)'; x.shadowBlur = 4; x.fillText(e, 32, 36);
+  sprites.set(e, cv); return cv;
+}
+const MAX_PARTS = 220;
+function addParts(list){ if (reduce) return; parts.push(...list); if (parts.length > MAX_PARTS) parts.splice(0, parts.length - MAX_PARTS); if (!fxRunning){ fxRunning = true; requestAnimationFrame(fxLoop); } }
 const COLORS = ['#e63946','#ffd166','#2a9d6f','#5bc0eb','#ffffff'];
 const rnd = (a,b) => a + Math.random()*(b-a);
 function burst(x, y, n = 60, opts = {}){
@@ -285,7 +294,7 @@ function burst(x, y, n = 60, opts = {}){
   }));
 }
 function confettiRain(emojis){
-  addParts(Array.from({length:120}, () => ({ x:rnd(0,innerWidth), y:rnd(-innerHeight*.6,-20), vx:rnd(-1,1), vy:rnd(2,5), g:.04,
+  addParts(Array.from({length:80}, () => ({ x:rnd(0,innerWidth), y:rnd(-innerHeight*.6,-20), vx:rnd(-1,1), vy:rnd(2,5), g:.04,
     rot:rnd(0,6), vr:rnd(-.1,.1), life:rnd(160,240)|0, size:emojis ? rnd(18,30) : rnd(7,12),
     color:COLORS[Math.random()*COLORS.length|0], emoji: emojis ? emojis[Math.random()*emojis.length|0] : null })));
 }
@@ -320,12 +329,12 @@ function sleigh(){
   if (sleighBusy || reduce) return; sleighBusy = true;
   const el = document.createElement('div'); el.className = 'sleigh'; el.textContent = '🦌🦌🦌🛷🎅';
   document.body.append(el);
-  const w = el.offsetWidth, dur = 4200, start = performance.now(), base = innerHeight * rnd(.15,.35);
+  let trail = 0; const w = el.offsetWidth, dur = 4200, start = performance.now(), base = innerHeight * rnd(.15,.35);
   (function step(now){
     const k = Math.min(1, (now - start) / dur);
     const x = -w + (innerWidth + w*2) * k, y = base + Math.sin(k*Math.PI*3) * 40 - k*60;
     el.style.transform = `translate(${innerWidth - x - w}px, ${y}px) rotate(${Math.cos(k*Math.PI*3)*-6}deg)`;
-    addParts([{ x: innerWidth - x, y: y + 34, vx:rnd(-.5,.5), vy:rnd(.2,1.2), g:.02, rot:0, vr:0, life:rnd(40,80)|0, size:rnd(1.5,3), star:true, color:Math.random()<.6?'#ffd166':'#fff' }]);
+    if (++trail % 2) addParts([{ x: innerWidth - x, y: y + 34, vx:rnd(-.5,.5), vy:rnd(.2,1.2), g:.02, rot:0, vr:0, life:rnd(40,80)|0, size:rnd(1.5,3), star:true, color:Math.random()<.6?'#ffd166':'#fff' }]);
     if (k < 1) requestAnimationFrame(step); else { el.remove(); sleighBusy = false; }
   })(start);
 }
@@ -344,10 +353,10 @@ const santa = document.getElementById('santa'); let pokes = 0, pokeTimer;
 santa.addEventListener('click', e => {
   pokes++; clearTimeout(pokeTimer); pokeTimer = setTimeout(() => pokes = 0, 1500);
   const r = santa.getBoundingClientRect(), cx = r.left + r.width/2, cy = r.top + r.height/2;
-  burst(cx, cy, 14, { power:5, emojis:['✨','⭐'] });
+  burst(cx, cy, 6, { power:5, emojis:['✨','⭐'] });
   if (pokes === 5){
     pokes = 0; santa.classList.remove('spin'); void santa.offsetWidth; santa.classList.add('spin');
-    say('Ho ho ho! 🎄', cx, r.top - 10); jingle(); sleigh(); burst(cx, cy, 70, { emojis:['🎁','🎄','⭐','🍪','🦌','❄️'] });
+    say('Ho ho ho! 🎄', cx, r.top - 10); jingle(); sleigh(); burst(cx, cy, 18, { emojis:['🎁','🎄','⭐','🍪','🦌','❄️'] });
   } else if (pokes === 3) say('Hehe, that tickles!', cx, r.top - 10);
 });
 
@@ -378,7 +387,7 @@ document.addEventListener('keydown', e => {
   if (konami === K.length){ konami = 0; party('🎮 Cheat code accepted: Santa Mode!'); return; }
   if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.key.length !== 1) return;
   typed = (typed + e.key.toLowerCase()).slice(-12);
-  if (typed.endsWith('ho ho ho') || typed.endsWith('hohoho')){ typed = ''; santa.click(); santa.click(); santa.click(); santa.click(); santa.click(); }
+  if (typed.endsWith('ho ho ho') || typed.endsWith('hohoho')){ typed = ''; pokes = 4; santa.click(); }
   else if (typed.endsWith('snow')){ typed = ''; snowTarget = 5; toastEgg('🌨️ Blizzard incoming!'); setTimeout(() => snowTarget = 1, 6000); }
   else if (typed.endsWith('grinch')){ typed = ''; toastEgg('💚 The Grinch was here... and left a gift!'); burst(innerWidth/2, innerHeight/2, 60, { emojis:['💚','🎁','😈'] }); }
 });
