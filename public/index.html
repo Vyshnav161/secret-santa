@@ -104,15 +104,41 @@
   #msg.bad{padding:12px; background:rgba(230,57,70,.22); border:1px solid rgba(230,57,70,.6)}
   .foot{margin-top:18px; text-align:center; font-size:12px; color:rgba(255,255,255,.55)}
 
+
+  /* ---------- easter eggs ---------- */
+  #fx{position:fixed; inset:0; pointer-events:none; z-index:50}
+  .hat{cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent}
+  .hat.spin{animation:santaSpin .9s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes santaSpin{to{transform:rotate(720deg) scale(1.2)}}
+  .bubble{position:fixed; z-index:60; pointer-events:none; padding:8px 14px; border-radius:14px; font-weight:600;
+    background:#fff; color:var(--red-dark); box-shadow:0 8px 20px rgba(0,0,0,.3); animation:pop 1.8s ease forwards; white-space:nowrap}
+  @keyframes pop{0%{opacity:0; transform:translate(-50%,0) scale(.4)} 15%{opacity:1; transform:translate(-50%,-14px) scale(1.1)}
+    80%{opacity:1; transform:translate(-50%,-30px) scale(1)} 100%{opacity:0; transform:translate(-50%,-50px) scale(.9)}}
+  .sleigh{position:fixed; z-index:55; pointer-events:none; font-size:46px; white-space:nowrap; filter:drop-shadow(0 0 12px rgba(255,209,102,.8))}
+  .lights span{pointer-events:auto; cursor:pointer}
+  .lights span.popped{animation:none; opacity:.15; transform:scale(.6); transition:transform .2s}
+  body.party .lights span{animation-duration:.25s}
+  body.party .card{box-shadow:0 0 50px rgba(255,209,102,.55), 0 20px 60px rgba(0,0,0,.45)}
+  body.party h1{animation-duration:.8s}
+  .banner{display:table; margin:0 auto 10px; padding:6px 14px; border-radius:99px;
+    background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    font-size:12.5px; font-weight:500; animation:rise .8s .4s both}
+  .secret{position:relative; display:inline-block; cursor:help}
+  .secret .tip{position:absolute; bottom:130%; left:50%; transform:translateX(-50%); width:220px; padding:10px 12px; border-radius:12px;
+    background:rgba(10,20,40,.92); border:1px solid rgba(255,255,255,.2); font-size:12px; line-height:1.5; color:#fff; text-align:left;
+    opacity:0; pointer-events:none; transition:opacity .25s}
+  .secret:hover .tip,.secret:focus .tip{opacity:1}
+
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important; transition:none!important}}
 </style>
 </head>
 <body>
 <canvas id="snow"></canvas>
+<canvas id="fx"></canvas>
 <div class="lights" aria-hidden="true"></div>
 
 <form class="card" id="f" novalidate>
-  <div class="hat" aria-hidden="true">🎅</div>
+  <div class="hat" id="santa" title="Psst... poke me">🎅</div>
   <h1>Secret Santa</h1>
   <p class="sub">Tell your Santa what you'd love. It all stays anonymous.</p>
 
@@ -136,7 +162,7 @@
     <span class="btn-label"><span class="spinner"></span><span class="txt">Send to the North Pole</span></span>
   </button>
   <div id="msg" role="status" aria-live="polite"></div>
-  <p class="foot">You'll get your match's wish by email ❄️</p>
+  <p class="foot">You'll get your match's wish by email <span class="secret" tabindex="0">❄️<span class="tip">🤫 Elves hid a few surprises here. Try poking Santa, clicking the lights, typing <b>ho ho ho</b>, or the old ↑↑↓↓←→←→BA.</span></span></p>
 </form>
 
 <script>
@@ -147,14 +173,16 @@ for (let i = 0; i < Math.ceil(innerWidth / 45); i++) lights.appendChild(document
 // snow
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const c = document.getElementById('snow'), ctx = c.getContext('2d');
-let flakes = [];
+let flakes = [], snowBoost = 1, snowTarget = 1;
 function size(){ c.width = innerWidth; c.height = innerHeight;
   flakes = Array.from({length: Math.min(160, innerWidth / 8)}, () => ({
     x: Math.random()*c.width, y: Math.random()*c.height, r: Math.random()*2.6+.8,
     s: Math.random()*.8+.3, d: Math.random()*Math.PI*2 })); }
 function tick(){ ctx.clearRect(0,0,c.width,c.height); ctx.fillStyle='rgba(255,255,255,.85)';
-  for (const f of flakes){ f.y += f.s; f.d += .01; f.x += Math.sin(f.d)*.4;
+  snowBoost += (snowTarget - snowBoost) * .04;
+  for (const f of flakes){ f.y += f.s * snowBoost; f.d += .01; f.x += Math.sin(f.d)*.4 + (snowBoost - 1) * .9;
     if (f.y > c.height){ f.y = -5; f.x = Math.random()*c.width; }
+    if (f.x > c.width + 5) f.x = -5;
     ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,Math.PI*2); ctx.fill(); }
   requestAnimationFrame(tick); }
 addEventListener('resize', size); size(); if (!reduce) tick();
@@ -213,7 +241,9 @@ card.addEventListener('submit', async e => {
     const { message } = await r.json().catch(() => ({ message: 'Something went wrong. Try again.' }));
     msg.textContent = (r.ok ? '🎄 ' : '') + message;
     msg.className = r.ok ? 'ok' : 'bad';
-    if (r.ok){ card.reset(); touched.clear(); }
+    if (r.ok){ card.reset(); touched.clear(); lastWishEmoji = '';
+      const br = btn.getBoundingClientRect(); burst(br.left + br.width/2, br.top, 90, { power:11, up:5, emojis:['🎁','🎄','⭐','❄️','🎅','🦌'] });
+      confettiRain(); jingle(); sleigh(); }
   } catch {
     msg.textContent = 'Network error. Check your connection and try again.'; msg.className = 'bad';
   } finally {
@@ -223,6 +253,170 @@ card.addEventListener('submit', async e => {
   }
 });
 render();
+
+// ================= EASTER EGGS =================
+const fx = document.getElementById('fx'), fctx = fx.getContext('2d');
+let parts = [], fxRunning = false;
+function fxSize(){ fx.width = innerWidth; fx.height = innerHeight; }
+addEventListener('resize', fxSize); fxSize();
+function fxLoop(){
+  fctx.clearRect(0,0,fx.width,fx.height);
+  parts = parts.filter(p => p.life > 0);
+  for (const p of parts){
+    p.vy += p.g; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life--;
+    fctx.save(); fctx.globalAlpha = Math.min(1, p.life / 30); fctx.translate(p.x, p.y); fctx.rotate(p.rot);
+    if (p.emoji){ fctx.font = p.size + 'px serif'; fctx.textAlign='center'; fctx.textBaseline='middle'; fctx.fillText(p.emoji, 0, 0); }
+    else if (p.star){ fctx.fillStyle = p.color; fctx.beginPath(); fctx.arc(0,0,p.size,0,Math.PI*2); fctx.fill();
+      fctx.globalAlpha *= .35; fctx.beginPath(); fctx.arc(0,0,p.size*3,0,Math.PI*2); fctx.fill(); }
+    else { fctx.fillStyle = p.color; fctx.fillRect(-p.size/2, -p.size/4, p.size, p.size/2); }
+    fctx.restore();
+  }
+  if (parts.length) requestAnimationFrame(fxLoop); else fxRunning = false;
+}
+function addParts(list){ if (reduce) return; parts.push(...list); if (!fxRunning){ fxRunning = true; requestAnimationFrame(fxLoop); } }
+const COLORS = ['#e63946','#ffd166','#2a9d6f','#5bc0eb','#ffffff'];
+const rnd = (a,b) => a + Math.random()*(b-a);
+function burst(x, y, n = 60, opts = {}){
+  addParts(Array.from({length:n}, () => {
+    const a = rnd(0, Math.PI*2), v = rnd(2, opts.power || 9);
+    return { x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v - (opts.up||3), g:opts.g ?? .18, rot:rnd(0,6), vr:rnd(-.2,.2),
+      life:rnd(60,110)|0, size:opts.emojis ? rnd(18,30) : rnd(6,11), color:COLORS[Math.random()*COLORS.length|0],
+      emoji: opts.emojis ? opts.emojis[Math.random()*opts.emojis.length|0] : null };
+  }));
+}
+function confettiRain(emojis){
+  addParts(Array.from({length:120}, () => ({ x:rnd(0,innerWidth), y:rnd(-innerHeight*.6,-20), vx:rnd(-1,1), vy:rnd(2,5), g:.04,
+    rot:rnd(0,6), vr:rnd(-.1,.1), life:rnd(160,240)|0, size:emojis ? rnd(18,30) : rnd(7,12),
+    color:COLORS[Math.random()*COLORS.length|0], emoji: emojis ? emojis[Math.random()*emojis.length|0] : null })));
+}
+function say(text, x, y){
+  const b = document.createElement('div'); b.className = 'bubble'; b.textContent = text;
+  b.style.left = x + 'px'; b.style.top = y + 'px'; document.body.append(b); setTimeout(() => b.remove(), 1900);
+}
+
+// --- sound: a little synthesized jingle (no files)
+let actx;
+function jingle(){
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const N = {C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99};
+    const song = [['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4]];
+    let t = actx.currentTime + .05; const beat = .16;
+    for (const [n, d] of song){
+      for (const [mult, type, vol] of [[1,'triangle',.22],[2,'sine',.06],[3.01,'sine',.03]]){ // bell-ish overtones
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = type; o.frequency.value = N[n] * mult;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d*beat + .35);
+        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + d*beat + .4);
+      }
+      t += d * beat;
+    }
+  } catch {}
+}
+
+// --- sleigh flying across with a sparkle trail
+let sleighBusy = false;
+function sleigh(){
+  if (sleighBusy || reduce) return; sleighBusy = true;
+  const el = document.createElement('div'); el.className = 'sleigh'; el.textContent = '🦌🦌🦌🛷🎅';
+  document.body.append(el);
+  const w = el.offsetWidth, dur = 4200, start = performance.now(), base = innerHeight * rnd(.15,.35);
+  (function step(now){
+    const k = Math.min(1, (now - start) / dur);
+    const x = -w + (innerWidth + w*2) * k, y = base + Math.sin(k*Math.PI*3) * 40 - k*60;
+    el.style.transform = `translate(${innerWidth - x - w}px, ${y}px) rotate(${Math.cos(k*Math.PI*3)*-6}deg)`;
+    addParts([{ x: innerWidth - x, y: y + 34, vx:rnd(-.5,.5), vy:rnd(.2,1.2), g:.02, rot:0, vr:0, life:rnd(40,80)|0, size:rnd(1.5,3), star:true, color:Math.random()<.6?'#ffd166':'#fff' }]);
+    if (k < 1) requestAnimationFrame(step); else { el.remove(); sleighBusy = false; }
+  })(start);
+}
+
+// --- party mode: rainbow lights, blizzard, confetti
+function party(label){
+  document.body.classList.add('party'); snowTarget = 4; jingle(); sleigh(); confettiRain(); toastEgg(label);
+  setTimeout(() => { document.body.classList.remove('party'); snowTarget = 1; }, 7000);
+}
+function toastEgg(text){
+  const r = card.getBoundingClientRect(); say(text, innerWidth/2, Math.max(70, r.top - 10));
+}
+
+// 1. Poke Santa: every poke bursts; 5 pokes = Ho ho ho + sleigh
+const santa = document.getElementById('santa'); let pokes = 0, pokeTimer;
+santa.addEventListener('click', e => {
+  pokes++; clearTimeout(pokeTimer); pokeTimer = setTimeout(() => pokes = 0, 1500);
+  const r = santa.getBoundingClientRect(), cx = r.left + r.width/2, cy = r.top + r.height/2;
+  burst(cx, cy, 14, { power:5, emojis:['✨','⭐'] });
+  if (pokes === 5){
+    pokes = 0; santa.classList.remove('spin'); void santa.offsetWidth; santa.classList.add('spin');
+    say('Ho ho ho! 🎄', cx, r.top - 10); jingle(); sleigh(); burst(cx, cy, 70, { emojis:['🎁','🎄','⭐','🍪','🦌','❄️'] });
+  } else if (pokes === 3) say('Hehe, that tickles!', cx, r.top - 10);
+});
+
+// 2. Pop a fairy light; pop them all for a surprise
+lights.addEventListener('click', e => {
+  const b = e.target.closest('span'); if (!b || b.classList.contains('popped')) return;
+  const r = b.getBoundingClientRect(); b.classList.add('popped');
+  burst(r.left + 6, r.top + 9, 18, { power:4, up:1, g:.25 });
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.setValueAtTime(900 + Math.random()*500, actx.currentTime); o.frequency.exponentialRampToValueAtTime(200, actx.currentTime + .12);
+    g.gain.setValueAtTime(.15, actx.currentTime); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + .15);
+    o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + .16); } catch {}
+  const all = lights.querySelectorAll('span'), left = lights.querySelectorAll('span:not(.popped)').length;
+  if (!left){ party('💡 You popped every light! Lights back on!'); setTimeout(() => all.forEach(s => s.classList.remove('popped')), 600); }
+  else setTimeout(() => b.classList.remove('popped'), 6000);
+});
+
+// 3. Click the background: snowflake puff
+document.addEventListener('pointerdown', e => {
+  if (e.target === document.body || e.target === c) burst(e.clientX, e.clientY, 16, { power:4, up:1, g:.06, emojis:['❄️','❅','❆'] });
+});
+
+// 4. Secret words typed anywhere (outside the form fields) + Konami code
+let typed = '', konami = 0;
+const K = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+document.addEventListener('keydown', e => {
+  konami = (e.key.length === 1 ? e.key.toLowerCase() : e.key) === K[konami] ? konami + 1 : (e.key === K[0] ? 1 : 0);
+  if (konami === K.length){ konami = 0; party('🎮 Cheat code accepted: Santa Mode!'); return; }
+  if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.key.length !== 1) return;
+  typed = (typed + e.key.toLowerCase()).slice(-12);
+  if (typed.endsWith('ho ho ho') || typed.endsWith('hohoho')){ typed = ''; santa.click(); santa.click(); santa.click(); santa.click(); santa.click(); }
+  else if (typed.endsWith('snow')){ typed = ''; snowTarget = 5; toastEgg('🌨️ Blizzard incoming!'); setTimeout(() => snowTarget = 1, 6000); }
+  else if (typed.endsWith('grinch')){ typed = ''; toastEgg('💚 The Grinch was here... and left a gift!'); burst(innerWidth/2, innerHeight/2, 60, { emojis:['💚','🎁','😈'] }); }
+});
+
+// 5. Wish keywords sprinkle a matching emoji while typing
+const WISH_EMOJI = [[/book|novel|read/,'📚'],[/choc|candy|sweet|cake|cookie/,'🍫'],[/car|rc/,'🏎️'],[/game|ps5|xbox|nintendo|switch/,'🎮'],
+  [/phone|iphone|android/,'📱'],[/watch/,'⌚'],[/sweater|jumper|hoodie|shirt|cloth|sock/,'🧶'],[/music|headphone|earbud|airpod|speaker/,'🎧'],
+  [/plant|flower/,'🪴'],[/coffee|mug|tea/,'☕'],[/perfume|scent/,'🌸'],[/lego|toy/,'🧸'],[/money|cash|gift card/,'💸'],[/anything|surprise/,'🎲']];
+let lastWishEmoji = '';
+card.wish.addEventListener('input', () => {
+  const v = card.wish.value.toLowerCase(), hit = WISH_EMOJI.filter(([re]) => re.test(v)).pop();
+  if (hit && hit[1] !== lastWishEmoji){ lastWishEmoji = hit[1]; const r = card.wish.getBoundingClientRect();
+    burst(r.right - 24, r.top + 18, 10, { power:4, emojis:[hit[1]] }); }
+  if (!hit) lastWishEmoji = '';
+});
+
+// 6. Shake your phone for a blizzard (Android; iOS asks permission so we skip it)
+let lastShake = 0;
+addEventListener('devicemotion', e => {
+  const a = e.accelerationIncludingGravity; if (!a) return;
+  const f = Math.abs(a.x) + Math.abs(a.y) + Math.abs(a.z);
+  if (f > 38 && Date.now() - lastShake > 7000){ lastShake = Date.now(); snowTarget = 5; toastEgg('🌨️ You shook the snow globe!'); setTimeout(() => snowTarget = 1, 5000); }
+});
+
+// 7. Date-based surprises
+(() => {
+  const d = new Date(), m = d.getMonth(), day = d.getDate(), msg =
+    m === 11 && day === 24 ? '🦌 It\'s Christmas Eve! Santa is warming up the sleigh' :
+    m === 11 && day === 25 ? '🎄 Merry Christmas! 🎁' :
+    m === 11 && day === 31 ? '🎆 Happy New Year\'s Eve!' :
+    m === 11 && day < 25 ? `⏳ ${25 - day} sleep${25 - day === 1 ? '' : 's'} until Christmas` : '';
+  if (msg){ const b = document.createElement('div'); b.className = 'banner'; b.textContent = msg; card.prepend(b); }
+  if (m === 11 && day === 25) setTimeout(() => party('🎄 Merry Christmas!'), 1200);
+})();
+
+// 8. Hello, curious developer
+console.log('%c🎅 Ho ho ho!', 'font-size:28px;color:#e63946;font-weight:bold');
+console.log('%cPeeking at the code? Try the Konami code: ↑ ↑ ↓ ↓ ← → ← → B A', 'font-size:13px;color:#2a9d6f');
 </script>
 </body>
 </html>
