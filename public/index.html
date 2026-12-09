@@ -14,10 +14,9 @@
     --glass:rgba(255,255,255,.12); --glass-border:rgba(255,255,255,.28);
   }
   *{box-sizing:border-box}
-  html,body{height:100%}
   body{
     margin:0; font-family:'Poppins',system-ui,sans-serif; color:#fff;
-    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px 16px;
+    min-height:100vh; min-height:100dvh; display:flex; justify-content:center; padding:56px 16px 32px;
     background:
       radial-gradient(circle at 15% 20%, rgba(230,57,70,.45), transparent 40%),
       radial-gradient(circle at 85% 80%, rgba(42,157,111,.45), transparent 45%),
@@ -41,6 +40,7 @@
 
   /* card */
   .card{
+    margin:auto 0; /* centred when it fits, scrolls from the top when it doesn't */
     position:relative; z-index:2; width:100%; max-width:440px; padding:34px 28px 28px;
     background:var(--glass); border:1px solid var(--glass-border); border-radius:24px;
     backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%);
@@ -156,6 +156,30 @@
   .actions .ghost{background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.3); box-shadow:none}
   .actions .ghost:hover{box-shadow:none; background:rgba(255,255,255,.2)}
 
+  @media (min-width:860px){
+    .card{max-width:820px}
+    .sections{display:grid; grid-template-columns:1fr auto 1fr; gap:0 14px; align-items:stretch}
+    .sections .section{margin:0}
+    .divider{flex-direction:column; margin:0; font-size:16px}
+    .divider::before,.divider::after{flex:1; width:1px; height:auto; background:repeating-linear-gradient(180deg,rgba(255,255,255,.35) 0 6px,transparent 6px 12px)}
+    #btn{margin-top:18px}
+    .card > .sub{max-width:none}
+  }
+  @media (max-height:860px){
+    body{padding-top:44px; padding-bottom:20px}
+    .card{padding:22px 24px 18px}
+    .banner{margin-bottom:4px}
+    .hat{font-size:40px}
+    h1{font-size:38px; margin:2px 0 0}
+    .sub{margin-bottom:14px}
+    .section{padding:12px 14px 2px}
+    .section-title{margin-bottom:8px}
+    .field{margin-bottom:12px}
+    .divider{margin:10px 0}
+    textarea{min-height:70px}
+    #wish{height:76px}
+    .foot{margin-top:10px}
+  }
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important; transition:none!important}}
 </style>
 </head>
@@ -185,6 +209,7 @@
   <h1>Secret Santa</h1>
   <p class="sub">Tell your Santa what you'd love. It all stays anonymous.</p>
 
+  <div class="sections">
   <section class="section" aria-labelledby="s1">
   <h2 class="section-title" id="s1"><span class="num">1</span> About you</h2>
   <div class="field">
@@ -211,6 +236,7 @@
     <span class="err"></span>
   </div>
   </section>
+  </div>
 
   <button id="btn" type="submit" disabled>
     <span class="btn-label"><span class="spinner"></span><span class="txt">Send to the North Pole</span></span>
