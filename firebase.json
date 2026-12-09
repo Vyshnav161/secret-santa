@@ -1,8 +1,19 @@
 {
   "hosting": {
     "public": "public",
+    "cleanUrls": true,
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "rewrites": [{ "source": "/api/submit", "function": { "functionId": "submit", "region": "us-central1" } }]
+    "rewrites": [
+      { "source": "/api/submit", "function": { "functionId": "submit", "region": "us-central1" } },
+      { "source": "/api/admin/**", "function": { "functionId": "admin", "region": "us-central1" } }
+    ],
+    "headers": [
+      { "source": "/santa-admin", "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Frame-Options", "value": "DENY" }
+      ] }
+    ]
   },
   "functions": [{ "source": "functions", "codebase": "default" }],
   "firestore": { "rules": "firestore.rules" }

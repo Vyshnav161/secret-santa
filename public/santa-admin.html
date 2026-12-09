@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b1d3a">
+<title>Santa Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--red:#e63946;--red-dark:#b5172b;--green:#2a9d6f;--gold:#ffd166;--glass:rgba(255,255,255,.12);--border:rgba(255,255,255,.25)}
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;font-family:'Poppins',system-ui,sans-serif;color:#fff;padding:32px 16px;
+    background:
+      radial-gradient(circle at 15% 20%,rgba(230,57,70,.4),transparent 40%),
+      radial-gradient(circle at 85% 80%,rgba(42,157,111,.4),transparent 45%),
+      linear-gradient(160deg,#0b1d3a,#132a52 50%,#0a1a2f);
+    background-attachment:fixed;
+  }
+  .glass{background:var(--glass);border:1px solid var(--border);border-radius:20px;
+    backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);
+    box-shadow:0 20px 60px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.3)}
+  h1{font-family:'Mountains of Christmas',cursive;font-size:40px;margin:0;color:var(--gold)}
+  input{width:100%;padding:12px 14px;font:inherit;color:#fff;background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.22);border-radius:12px;outline:none}
+  input:focus{border-color:var(--gold);box-shadow:0 0 0 4px rgba(255,209,102,.2)}
+  input::placeholder{color:rgba(255,255,255,.45)}
+  button{font:inherit;font-weight:600;color:#fff;border:0;border-radius:12px;padding:11px 18px;cursor:pointer;
+    background:linear-gradient(135deg,var(--red),var(--red-dark));transition:transform .15s,opacity .2s;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+  button:hover:not(:disabled){transform:translateY(-1px)}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  button.ghost{background:rgba(255,255,255,.12);border:1px solid var(--border)}
+  button.del{padding:7px 12px;font-size:13px}
+  .spinner{width:15px;height:15px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none}
+  .loading .spinner{display:inline-block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .err{color:#ffb3b3;font-size:14px;margin-top:10px;min-height:20px}
+
+  #login{max-width:380px;margin:12vh auto 0;padding:32px 28px;text-align:center}
+  #login p{color:rgba(255,255,255,.75);margin:6px 0 20px;font-size:14px}
+  #login button{width:100%;margin-top:14px}
+
+  #panel{max-width:1100px;margin:0 auto;display:none}
+  .top{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .stat{padding:14px 18px;min-width:150px}
+  .stat b{display:block;font-size:26px;color:var(--gold)}
+  .stat span{font-size:13px;color:rgba(255,255,255,.7)}
+  .tools{display:flex;gap:10px;padding:14px;margin-bottom:14px}
+  .tools input{flex:1}
+  .tablewrap{padding:6px;overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:12px;border-bottom:1px solid rgba(255,255,255,.1);vertical-align:top}
+  th{font-weight:600;color:rgba(255,255,255,.7);font-size:12.5px;text-transform:uppercase;letter-spacing:.5px}
+  tr:last-child td{border-bottom:0}
+  tbody tr{transition:background .2s}
+  tbody tr:hover{background:rgba(255,255,255,.06)}
+  td.wish{white-space:pre-wrap;word-break:break-word;max-width:340px}
+  td.email{word-break:break-all}
+  .pill{display:inline-block;font-size:12px;padding:3px 9px;border-radius:99px}
+  .pill.yes{background:rgba(42,157,111,.3);border:1px solid rgba(42,157,111,.7)}
+  .pill.no{background:rgba(255,209,102,.15);border:1px solid rgba(255,209,102,.5)}
+  .muted{color:rgba(255,255,255,.55);font-size:12.5px}
+  .empty{text-align:center;padding:40px;color:rgba(255,255,255,.6)}
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);padding:12px 18px;border-radius:12px;
+    background:rgba(20,30,50,.9);border:1px solid var(--border);transition:transform .3s;z-index:9}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:720px){
+    thead{display:none}
+    table,tbody,tr,td{display:block;width:100%}
+    tr{padding:12px;border-bottom:1px solid rgba(255,255,255,.12)}
+    td{border:0;padding:4px 0}
+    td::before{content:attr(data-label);display:block;font-size:11px;text-transform:uppercase;color:rgba(255,255,255,.55)}
+    td.actions{padding-top:10px}
+  }
+</style>
+</head>
+<body>
+
+<form id="login" class="glass" autocomplete="off">
+  <div style="font-size:46px">🎄</div>
+  <h1>Santa Admin</h1>
+  <p>Enter the admin password to manage entries.</p>
+  <input id="pw" type="password" placeholder="Admin password" required>
+  <button id="loginBtn" type="submit"><span class="spinner"></span><span>Unlock</span></button>
+  <div class="err" id="loginErr"></div>
+</form>
+
+<div id="panel">
+  <div class="top">
+    <h1>🎅 Santa Admin</h1>
+    <div style="display:flex;gap:10px">
+      <button class="ghost" id="refresh"><span class="spinner"></span><span>Refresh</span></button>
+      <button class="ghost" id="logout">Log out</button>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat glass"><b id="sTotal">0</b><span>Submissions</span></div>
+    <div class="stat glass"><b id="sMatched">0</b><span>Got their match's wish</span></div>
+    <div class="stat glass"><b id="sWaiting">0</b><span>Waiting on their pick</span></div>
+  </div>
+  <div class="tools glass"><input id="q" type="search" placeholder="Search email or wish..."></div>
+  <div class="tablewrap glass">
+    <table>
+      <thead><tr><th>Email</th><th>Wish</th><th>Picked</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let token = sessionStorage.getItem('santa-admin') || '';
+let entries = [];
+
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('show'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('show'),2600); }
+function busy(btn, on){ btn.disabled=on; btn.classList.toggle('loading',on); }
+
+async function api(path, opts={}){
+  const r = await fetch('/api/admin/' + path, { ...opts, headers:{ Authorization:'Bearer ' + token } });
+  const data = await r.json().catch(() => ({ message:'Unexpected server response.' }));
+  if (r.status === 401){ logout(); throw new Error(data.message); }
+  if (!r.ok) throw new Error(data.message || 'Request failed.');
+  return data;
+}
+
+async function load(){
+  busy($('refresh'), true);
+  try { entries = (await api('entries')).entries; show(); render(); }
+  catch(e){ if (token) toast(e.message); else { $('loginErr').textContent = e.message; } }
+  finally { busy($('refresh'), false); }
+}
+
+function show(){ $('login').style.display='none'; $('panel').style.display='block'; }
+function logout(){ token=''; sessionStorage.removeItem('santa-admin'); $('panel').style.display='none'; $('login').style.display='block'; $('pw').value=''; }
+
+function render(){
+  const byEmail = new Map(entries.map(e => [e.email, e]));
+  const q = $('q').value.trim().toLowerCase();
+  const list = entries
+    .filter(e => !q || [e.email, e.wish, e.got_email].some(v => (v||'').toLowerCase().includes(q)))
+    .sort((a,b) => (b.created_at||'').localeCompare(a.created_at||'') || a.email.localeCompare(b.email));
+  const matched = entries.filter(e => byEmail.has(e.got_email)).length;
+  $('sTotal').textContent = entries.length;
+  $('sMatched').textContent = matched;
+  $('sWaiting').textContent = entries.length - matched;
+
+  const tb = $('rows'); tb.replaceChildren();
+  if (!list.length){
+    const tr=document.createElement('tr'), td=document.createElement('td');
+    td.colSpan=6; td.className='empty'; td.textContent = entries.length ? 'No entries match your search.' : 'No submissions yet ❄️';
+    tr.append(td); tb.append(tr); return;
+  }
+  for (const e of list){
+    const tr = document.createElement('tr');
+    const cell = (label, text, cls) => { const td=document.createElement('td'); td.dataset.label=label; if(cls) td.className=cls; if(text!=null) td.textContent=text; tr.append(td); return td; };
+    cell('Email', e.email, 'email');
+    cell('Wish', e.wish, 'wish');
+    cell('Picked', e.got_email, 'email');
+    const st = cell('Status');
+    const pill = document.createElement('span');
+    const has = byEmail.has(e.got_email);
+    pill.className = 'pill ' + (has ? 'yes' : 'no');
+    pill.textContent = has ? 'Wish received' : 'Waiting';
+    st.append(pill);
+    const when = cell('Submitted', e.created_at ? new Date(e.created_at).toLocaleString() : '—');
+    when.classList.add('muted');
+    const act = cell('', null, 'actions');
+    const b = document.createElement('button');
+    b.className='del'; b.innerHTML='<span class="spinner"></span><span>Delete</span>';
+    b.onclick = () => del(e.email, b);
+    act.append(b);
+    tb.append(tr);
+  }
+}
+
+async function del(email, btn){
+  if (!confirm(`Delete the entry for ${email}?\n\nThey will be able to submit again. Emails already sent can't be recalled.`)) return;
+  busy(btn, true);
+  try {
+    await api('entries/' + encodeURIComponent(email), { method:'DELETE' });
+    entries = entries.filter(e => e.email !== email);
+    render(); toast('Deleted ' + email);
+  } catch(e){ toast(e.message); busy(btn, false); }
+}
+
+$('login').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const btn = $('loginBtn'); if (btn.disabled) return;
+  $('loginErr').textContent = '';
+  token = $('pw').value; if (!token) return;
+  busy(btn, true);
+  try {
+    entries = (await api('entries')).entries;
+    sessionStorage.setItem('santa-admin', token);
+    show(); render();
+  } catch(e){ $('loginErr').textContent = e.message; }
+  finally { busy(btn, false); }
+});
+$('refresh').onclick = load;
+$('logout').onclick = logout;
+$('q').addEventListener('input', render);
+if (token) load();
+</script>
+</body>
+</html>

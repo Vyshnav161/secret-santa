@@ -5,3 +5,4 @@ santa.db
 functions/node_modules
 .firebase
 firebase-debug.log
+.admin-password
