@@ -75,6 +75,7 @@
   input::placeholder,textarea::placeholder{color:rgba(255,255,255,.45)}
   input:focus,textarea:focus{border-color:var(--gold); background:rgba(255,255,255,.14); box-shadow:0 0 0 4px rgba(255,209,102,.2)}
   .field.invalid input,.field.invalid textarea{border-color:#ff8a8a; box-shadow:0 0 0 4px rgba(255,90,90,.2)}
+  .hint{display:block; font-size:12.5px; color:rgba(255,255,255,.65); margin:-2px 0 8px}
   .err{display:block; min-height:0; font-size:12.5px; color:#ffb3b3; margin-top:5px}
   .err:empty{display:none}
 
@@ -186,7 +187,8 @@
   </div>
   <div class="field">
     <label for="wish">🎁 What kind of gift do you want?</label>
-    <textarea id="wish" name="wish" rows="4" maxlength="1000" placeholder="A cosy sweater, a good book, chocolate..." required></textarea>
+    <span class="hint" id="wishHint">Your Secret Santa (the person who got you) will receive this by email.</span>
+    <textarea id="wish" name="wish" aria-describedby="wishHint" rows="4" maxlength="1000" placeholder="A cosy sweater, a good book, chocolate..." required></textarea>
     <span class="err"></span>
   </div>
   <div class="field">
