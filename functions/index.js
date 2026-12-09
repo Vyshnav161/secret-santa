@@ -68,17 +68,40 @@ exports.submit = onRequest({ secrets: [SMTP_PASS], region: 'us-central1', maxIns
 });
 
 // ---------- Admin API ----------
+// The admin password starts as the ADMIN_PASSWORD secret. Once changed from the panel,
+// a salted scrypt hash in Firestore (config/admin, unreadable by browsers) replaces it.
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest();
-const isAdmin = (req) => {
-  const token = (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  return token.length > 0 && crypto.timingSafeEqual(sha(token), sha(ADMIN_PASSWORD.value()));
-};
+const scrypt = (pw, salt) => new Promise((ok, no) => crypto.scrypt(pw, salt, 64, (e, k) => (e ? no(e) : ok(k))));
+const adminDoc = () => db.collection('config').doc('admin');
+async function checkPassword(pw) {
+  if (!pw) return false;
+  const cfg = await adminDoc().get();
+  if (cfg.exists && cfg.data().hash) {
+    const { salt, hash } = cfg.data();
+    return crypto.timingSafeEqual(await scrypt(pw, Buffer.from(salt, 'hex')), Buffer.from(hash, 'hex'));
+  }
+  return crypto.timingSafeEqual(sha(pw), sha(ADMIN_PASSWORD.value()));
+}
+const tokenOf = (req) => (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
 
 exports.admin = onRequest({ secrets: [ADMIN_PASSWORD, SMTP_PASS], region: 'us-central1', maxInstances: 2 }, async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  if (!isAdmin(req)) {
+  if (!(await checkPassword(tokenOf(req)))) {
     await new Promise((r) => setTimeout(r, 1000)); // slow down password guessing
     return res.status(401).json({ message: 'Wrong admin password.' });
+  }
+  if (req.method === 'POST' && req.path === '/api/admin/password') {
+    const current = String((req.body && req.body.current_password) || '');
+    if (!current || !crypto.timingSafeEqual(sha(current), sha(tokenOf(req))))
+      return res.status(400).json({ message: 'Your current password is incorrect.' });
+    const next = String((req.body && req.body.new_password) || '');
+    if (next.length < 8) return res.status(400).json({ message: 'The new password must be at least 8 characters.' });
+    if (next.length > 200) return res.status(400).json({ message: 'That password is too long.' });
+    if (next === tokenOf(req)) return res.status(400).json({ message: 'The new password is the same as the current one.' });
+    const salt = crypto.randomBytes(16);
+    await adminDoc().set({ salt: salt.toString('hex'), hash: (await scrypt(next, salt)).toString('hex'),
+      changed_at: admin.firestore.FieldValue.serverTimestamp() });
+    return res.json({ message: 'Password changed.' });
   }
   const entries = db.collection('entries');
   const m = req.path.match(/^\/api\/admin\/entries(?:\/(.+))?$/) || (req.path === '/api/admin/stats' ? [] : null);

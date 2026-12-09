@@ -74,7 +74,13 @@
   button.edit{padding:7px 12px;font-size:13px;background:rgba(255,255,255,.14);border:1px solid var(--border)}
   #editor{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:20px;
     background:rgba(5,12,28,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-  #editor.open{display:flex}
+  #editor.open,#pwDlg.open{display:flex}
+  #pwDlg{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(5,12,28,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  #pwDlg form{width:100%;max-width:420px;padding:24px}
+  #pwDlg h2{font-family:'Mountains of Christmas',cursive;font-size:30px;margin:0 0 4px;color:var(--gold)}
+  #pwDlg .hint{font-size:13px;color:rgba(255,255,255,.7);margin:0 0 6px}
+  #pwDlg label{display:block;font-size:13px;font-weight:500;margin:12px 0 5px}
+  .top > div{flex-wrap:wrap}
   #editor form{width:100%;max-width:460px;padding:24px}
   #editor h2{font-family:'Mountains of Christmas',cursive;font-size:30px;margin:0 0 4px;color:var(--gold)}
   #editor .hint{font-size:13px;color:rgba(255,255,255,.7);margin:0 0 14px}
@@ -112,6 +118,7 @@
     <h1>🎅 Santa Admin</h1>
     <div style="display:flex;gap:10px">
       <button class="ghost" id="refresh"><span class="spinner"></span><span>Refresh</span></button>
+      <button class="ghost" id="pwOpen">🔑 Change password</button>
       <button class="ghost" id="logout">Log out</button>
     </div>
   </div>
@@ -132,6 +139,24 @@
   </div>
 </div>
 <div id="toast"></div>
+
+<div id="pwDlg" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+  <form class="glass" id="pForm" novalidate autocomplete="off">
+    <h2 id="pTitle">🔑 Change password</h2>
+    <p class="hint">Anyone logged in with the old password will be logged out.</p>
+    <label for="pCur">Current password</label>
+    <input id="pCur" type="password" autocomplete="current-password" required>
+    <label for="pNew">New password</label>
+    <input id="pNew" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required>
+    <label for="pNew2">Confirm new password</label>
+    <input id="pNew2" type="password" autocomplete="new-password" required>
+    <div class="err" id="pErr"></div>
+    <div class="row">
+      <button type="button" class="ghost" id="pCancel">Cancel</button>
+      <button type="submit" id="pSave"><span class="spinner"></span><span>Change</span></button>
+    </div>
+  </form>
+</div>
 
 <div id="editor" role="dialog" aria-modal="true" aria-labelledby="eTitle">
   <form class="glass" id="eForm" novalidate>
@@ -278,6 +303,34 @@ $('eForm').addEventListener('submit', async ev => {
     if (!r.ok) throw new Error(data.message);
     closeEditor(); toast(data.message); await load();
   } catch(e){ $('eErr').textContent = e.message; }
+  finally { busy(btn, false); }
+});
+
+// ----- change password -----
+function openPw(){ ['pCur','pNew','pNew2'].forEach(id => $(id).value = ''); $('pErr').textContent = ''; $('pwDlg').classList.add('open'); $('pCur').focus(); }
+function closePw(){ $('pwDlg').classList.remove('open'); }
+$('pwOpen').onclick = openPw;
+$('pCancel').onclick = closePw;
+$('pwDlg').addEventListener('click', ev => { if (ev.target === $('pwDlg')) closePw(); });
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('pwDlg').classList.contains('open')) closePw(); });
+$('pForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const btn = $('pSave'); if (btn.disabled) return;
+  const cur = $('pCur').value, next = $('pNew').value, again = $('pNew2').value;
+  const err = !cur ? 'Enter your current password.' : next.length < 8 ? 'The new password must be at least 8 characters.'
+    : next !== again ? 'The new passwords don\'t match.' : next === cur ? 'The new password is the same as the current one.' : '';
+  if (err){ $('pErr').textContent = err; return; }
+  busy(btn, true); $('pErr').textContent = '';
+  try {
+    const r = await fetch('/api/admin/password', { method:'POST',
+      headers:{ Authorization:'Bearer ' + token, 'Content-Type':'application/json' },
+      body: JSON.stringify({ current_password: cur, new_password: next }) });
+    const data = await r.json().catch(() => ({ message:'Unexpected server response.' }));
+    if (r.status === 401){ closePw(); logout(); return; }
+    if (!r.ok) throw new Error(data.message);
+    token = next; sessionStorage.setItem('santa-admin', token);
+    closePw(); toast('🔑 Password changed');
+  } catch(e){ $('pErr').textContent = e.message; }
   finally { busy(btn, false); }
 });
 
