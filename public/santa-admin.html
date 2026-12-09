@@ -120,7 +120,10 @@
     <div class="stat glass"><b id="sMatched">0</b><span>Got their match's wish</span></div>
     <div class="stat glass"><b id="sWaiting">0</b><span>Waiting on their pick</span></div>
   </div>
-  <div class="tools glass"><input id="q" type="search" placeholder="Search email or wish..."></div>
+  <form class="tools glass" id="searchForm" autocomplete="off">
+    <input id="q" type="search" placeholder="Type part of an email, e.g. aparna" aria-label="Search by email">
+    <button type="submit" id="go"><span class="spinner"></span><span>Go</span></button>
+  </form>
   <div class="tablewrap glass">
     <table>
       <thead><tr><th>Email</th><th>Wish</th><th>Picked</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
@@ -165,31 +168,35 @@ async function api(path, opts={}){
   return data;
 }
 
+let lastQ = '';
+async function loadStats(){
+  const st = await api('stats');
+  $('sTotal').textContent = st.total; $('sMatched').textContent = st.received; $('sWaiting').textContent = st.waiting;
+}
+async function search(q){
+  q = (q ?? $('q').value).trim().toLowerCase();
+  if (q.length < 3){ entries = []; lastQ = ''; render(q ? 'Type at least 3 characters of an email.' : null); return; }
+  busy($('go'), true);
+  try { entries = (await api('entries?q=' + encodeURIComponent(q))).entries; lastQ = q; render(); }
+  catch(e){ toast(e.message); }
+  finally { busy($('go'), false); }
+}
 async function load(){
   busy($('refresh'), true);
-  try { entries = (await api('entries')).entries; show(); render(); }
+  try { await loadStats(); show(); if (lastQ) await search(lastQ); else render(); }
   catch(e){ if (token) toast(e.message); else { $('loginErr').textContent = e.message; } }
   finally { busy($('refresh'), false); }
 }
 
 function show(){ $('login').style.display='none'; $('panel').style.display='block'; }
-function logout(){ token=''; sessionStorage.removeItem('santa-admin'); $('panel').style.display='none'; $('login').style.display='block'; $('pw').value=''; }
+function logout(){ entries=[]; lastQ=''; $('q').value=''; render(); token=''; sessionStorage.removeItem('santa-admin'); $('panel').style.display='none'; $('login').style.display='block'; $('pw').value=''; }
 
-function render(){
-  const byEmail = new Map(entries.map(e => [e.email, e]));
-  const q = $('q').value.trim().toLowerCase();
-  const list = entries
-    .filter(e => !q || [e.email, e.wish, e.got_email].some(v => (v||'').toLowerCase().includes(q)))
-    .sort((a,b) => (b.created_at||'').localeCompare(a.created_at||'') || a.email.localeCompare(b.email));
-  const matched = entries.filter(e => byEmail.has(e.got_email)).length;
-  $('sTotal').textContent = entries.length;
-  $('sMatched').textContent = matched;
-  $('sWaiting').textContent = entries.length - matched;
-
+function render(note){
+  const list = [...entries].sort((a,b) => (b.created_at||'').localeCompare(a.created_at||'') || a.email.localeCompare(b.email));
   const tb = $('rows'); tb.replaceChildren();
   if (!list.length){
     const tr=document.createElement('tr'), td=document.createElement('td');
-    td.colSpan=6; td.className='empty'; td.textContent = entries.length ? 'No entries match your search.' : 'No submissions yet ❄️';
+    td.colSpan=6; td.className='empty'; td.textContent = note || (lastQ ? `No email contains "${lastQ}".` : '🔍 Search an email above to see entries.');
     tr.append(td); tb.append(tr); return;
   }
   for (const e of list){
@@ -200,7 +207,7 @@ function render(){
     cell('Picked', e.got_email, 'email');
     const st = cell('Status');
     const pill = document.createElement('span');
-    const has = byEmail.has(e.got_email);
+    const has = e.received;
     pill.className = 'pill ' + (has ? 'yes' : 'no');
     pill.textContent = has ? 'Wish received' : 'Waiting';
     st.append(pill);
@@ -224,7 +231,7 @@ async function del(email, btn){
   try {
     await api('entries/' + encodeURIComponent(email), { method:'DELETE' });
     entries = entries.filter(e => e.email !== email);
-    render(); toast('Deleted ' + email);
+    render(); toast('Deleted ' + email); loadStats().catch(() => {});
   } catch(e){ toast(e.message); busy(btn, false); }
 }
 
@@ -235,9 +242,9 @@ $('login').addEventListener('submit', async (ev) => {
   token = $('pw').value; if (!token) return;
   busy(btn, true);
   try {
-    entries = (await api('entries')).entries;
+    await loadStats();
     sessionStorage.setItem('santa-admin', token);
-    show(); render();
+    show(); render(); $('q').focus();
   } catch(e){ $('loginErr').textContent = e.message; }
   finally { busy(btn, false); }
 });
@@ -276,7 +283,7 @@ $('eForm').addEventListener('submit', async ev => {
 
 $('refresh').onclick = load;
 $('logout').onclick = logout;
-$('q').addEventListener('input', render);
+$('searchForm').addEventListener('submit', ev => { ev.preventDefault(); search(); });
 if (token) load();
 </script>
 </body>

@@ -81,14 +81,26 @@ exports.admin = onRequest({ secrets: [ADMIN_PASSWORD, SMTP_PASS], region: 'us-ce
     return res.status(401).json({ message: 'Wrong admin password.' });
   }
   const entries = db.collection('entries');
-  const m = req.path.match(/^\/api\/admin\/entries(?:\/(.+))?$/);
+  const m = req.path.match(/^\/api\/admin\/entries(?:\/(.+))?$/) || (req.path === '/api/admin/stats' ? [] : null);
   if (!m) return res.status(404).json({ message: 'Not found.' });
 
-  if (req.method === 'GET' && !m[1]) {
+  // Counts only: no entry data leaves the server without a search.
+  if (req.method === 'GET' && req.path === '/api/admin/stats') {
     const snap = await entries.get();
-    const list = snap.docs.map((d) => {
+    const ids = new Set(snap.docs.map((d) => d.id));
+    const received = snap.docs.filter((d) => ids.has(d.data().got_email)).length;
+    return res.json({ total: snap.size, received, waiting: snap.size - received });
+  }
+  // Search by part of the person's own email. Other fields are not searched.
+  if (req.method === 'GET' && !m[1]) {
+    const q = clean(req.query.q).toLowerCase();
+    if (q.length < 3) return res.status(400).json({ message: 'Type at least 3 characters of an email.' });
+    const snap = await entries.get();
+    const ids = new Set(snap.docs.map((d) => d.id));
+    const list = snap.docs.filter((d) => d.id.includes(q)).map((d) => {
       const x = d.data();
-      return { email: d.id, wish: x.wish, got_email: x.got_email, created_at: x.created_at ? x.created_at.toDate().toISOString() : null };
+      return { email: d.id, wish: x.wish, got_email: x.got_email, received: ids.has(x.got_email),
+        created_at: x.created_at ? x.created_at.toDate().toISOString() : null };
     });
     return res.json({ entries: list });
   }
