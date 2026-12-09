@@ -265,7 +265,7 @@ function fxLoop(){
   for (const p of parts){
     p.vy += p.g; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life--;
     fctx.save(); fctx.globalAlpha = Math.min(1, p.life / 30); fctx.translate(p.x, p.y); fctx.rotate(p.rot);
-    if (p.emoji){ fctx.font = p.size + 'px serif'; fctx.textAlign='center'; fctx.textBaseline='middle'; fctx.fillText(p.emoji, 0, 0); }
+    if (p.emoji){ fctx.fillStyle = '#fff'; fctx.shadowColor = 'rgba(255,255,255,.6)'; fctx.shadowBlur = 6; fctx.font = p.size + 'px serif'; fctx.textAlign='center'; fctx.textBaseline='middle'; fctx.fillText(p.emoji, 0, 0); }
     else if (p.star){ fctx.fillStyle = p.color; fctx.beginPath(); fctx.arc(0,0,p.size,0,Math.PI*2); fctx.fill();
       fctx.globalAlpha *= .35; fctx.beginPath(); fctx.arc(0,0,p.size*3,0,Math.PI*2); fctx.fill(); }
     else { fctx.fillStyle = p.color; fctx.fillRect(-p.size/2, -p.size/4, p.size, p.size/2); }
