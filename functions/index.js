@@ -27,11 +27,14 @@ exports.submit = onRequest({ secrets: [SMTP_PASS], region: 'us-central1', maxIns
   const entries = db.collection('entries');
   try {
     await db.runTransaction(async (tx) => {
+      const mine = await tx.get(entries.doc(email));
+      if (mine.exists) throw Object.assign(new Error('dup'), { dup: true });
       const clash = await tx.get(entries.where('got_email', '==', got));
-      if (clash.docs.some((d) => d.id !== email)) throw Object.assign(new Error('clash'), { clash: true });
+      if (!clash.empty) throw Object.assign(new Error('clash'), { clash: true });
       tx.set(entries.doc(email), { email, wish, got_email: got });
     });
   } catch (e) {
+    if (e.dup) return res.status(409).json({ message: 'This email has already submitted. Each person can only submit once.' });
     if (e.clash) return res.status(409).json({ message: 'Someone else already picked that person.' });
     console.error(e);
     return res.status(500).json({ message: 'Something went wrong. Try again.' });
