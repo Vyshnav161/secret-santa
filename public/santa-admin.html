@@ -69,6 +69,23 @@
     background:rgba(20,30,50,.9);border:1px solid var(--border);transition:transform .3s;z-index:9}
   #toast.show{transform:translateX(-50%) translateY(0)}
 
+  td.actions{white-space:nowrap}
+  td.actions button+button{margin-left:6px}
+  button.edit{padding:7px 12px;font-size:13px;background:rgba(255,255,255,.14);border:1px solid var(--border)}
+  #editor{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:20px;
+    background:rgba(5,12,28,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  #editor.open{display:flex}
+  #editor form{width:100%;max-width:460px;padding:24px}
+  #editor h2{font-family:'Mountains of Christmas',cursive;font-size:30px;margin:0 0 4px;color:var(--gold)}
+  #editor .hint{font-size:13px;color:rgba(255,255,255,.7);margin:0 0 14px}
+  #editor label{display:block;font-size:13px;font-weight:500;margin:12px 0 5px}
+  #editor textarea{width:100%;padding:12px 14px;font:inherit;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:12px;outline:none;resize:vertical}
+  #editor textarea:focus{border-color:var(--gold)}
+  .check{display:flex!important;gap:8px;align-items:flex-start;font-weight:400!important;font-size:13px!important;color:rgba(255,255,255,.85);margin-top:14px!important}
+  .check input{width:auto;margin-top:3px}
+  .row{display:flex;gap:10px;margin-top:16px}
+  .row button{flex:1}
+
   @media (max-width:720px){
     thead{display:none}
     table,tbody,tr,td{display:block;width:100%}
@@ -112,6 +129,25 @@
   </div>
 </div>
 <div id="toast"></div>
+
+<div id="editor" role="dialog" aria-modal="true" aria-labelledby="eTitle">
+  <form class="glass" id="eForm" novalidate>
+    <h2 id="eTitle">✏️ Edit entry</h2>
+    <p class="hint">Fix typos in an email or the wish.</p>
+    <label for="eEmail">Their email</label>
+    <input id="eEmail" type="email" required>
+    <label for="eWish">Wish</label>
+    <textarea id="eWish" rows="3" maxlength="1000" required></textarea>
+    <label for="eGot">Person they got</label>
+    <input id="eGot" type="email" required>
+    <label class="check"><input id="eNotify" type="checkbox" checked> Email anyone this fix newly matches (e.g. send them their match's wish)</label>
+    <div class="err" id="eErr"></div>
+    <div class="row">
+      <button type="button" class="ghost" id="eCancel">Cancel</button>
+      <button type="submit" id="eSave"><span class="spinner"></span><span>Save</span></button>
+    </div>
+  </form>
+</div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -171,6 +207,9 @@ function render(){
     const when = cell('Submitted', e.created_at ? new Date(e.created_at).toLocaleString() : '—');
     when.classList.add('muted');
     const act = cell('', null, 'actions');
+    const ed = document.createElement('button');
+    ed.className='edit'; ed.textContent='Edit'; ed.onclick = () => openEditor(e);
+    act.append(ed);
     const b = document.createElement('button');
     b.className='del'; b.innerHTML='<span class="spinner"></span><span>Delete</span>';
     b.onclick = () => del(e.email, b);
@@ -202,6 +241,39 @@ $('login').addEventListener('submit', async (ev) => {
   } catch(e){ $('loginErr').textContent = e.message; }
   finally { busy(btn, false); }
 });
+// ----- edit -----
+let editing = null;
+const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function openEditor(e){
+  editing = e;
+  $('eEmail').value = e.email; $('eWish').value = e.wish; $('eGot').value = e.got_email;
+  $('eNotify').checked = true; $('eErr').textContent = '';
+  $('editor').classList.add('open'); $('eGot').focus();
+}
+function closeEditor(){ $('editor').classList.remove('open'); editing = null; }
+$('eCancel').onclick = closeEditor;
+$('editor').addEventListener('click', ev => { if (ev.target === $('editor')) closeEditor(); });
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && editing) closeEditor(); });
+$('eForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const btn = $('eSave'); if (btn.disabled || !editing) return;
+  const v = { email:$('eEmail').value.trim().toLowerCase(), wish:$('eWish').value.trim(), got_email:$('eGot').value.trim().toLowerCase(), notify:$('eNotify').checked };
+  const err = !emailRe.test(v.email) || !emailRe.test(v.got_email) ? 'Enter valid email addresses.'
+    : !v.wish ? 'The wish cannot be empty.' : v.email === v.got_email ? 'Someone cannot be their own Secret Santa.' : '';
+  if (err){ $('eErr').textContent = err; return; }
+  if (v.email === editing.email && v.wish === editing.wish && v.got_email === editing.got_email){ closeEditor(); return; }
+  busy(btn, true); $('eErr').textContent = '';
+  try {
+    const r = await fetch('/api/admin/entries/' + encodeURIComponent(editing.email), {
+      method:'PUT', headers:{ Authorization:'Bearer ' + token, 'Content-Type':'application/json' }, body: JSON.stringify(v) });
+    const data = await r.json().catch(() => ({ message:'Unexpected server response.' }));
+    if (r.status === 401){ closeEditor(); logout(); return; }
+    if (!r.ok) throw new Error(data.message);
+    closeEditor(); toast(data.message); await load();
+  } catch(e){ $('eErr').textContent = e.message; }
+  finally { busy(btn, false); }
+});
+
 $('refresh').onclick = load;
 $('logout').onclick = logout;
 $('q').addEventListener('input', render);
