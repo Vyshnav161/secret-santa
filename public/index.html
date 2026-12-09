@@ -129,12 +129,49 @@
     opacity:0; pointer-events:none; transition:opacity .25s}
   .secret:hover .tip,.secret:focus .tip{opacity:1}
 
+  /* ---------- confirm dialog ---------- */
+  #confirm{position:fixed; inset:0; z-index:70; display:none; align-items:center; justify-content:center; padding:20px;
+    background:rgba(5,12,28,.55); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px)}
+  #confirm.open{display:flex; animation:fade .2s ease}
+  @keyframes fade{from{opacity:0}}
+  .dialog{width:100%; max-width:400px; padding:26px 24px 22px; border-radius:22px; text-align:center;
+    background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3);
+    backdrop-filter:blur(20px) saturate(140%); -webkit-backdrop-filter:blur(20px) saturate(140%);
+    box-shadow:0 24px 70px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.35); animation:rise .35s cubic-bezier(.2,.8,.2,1)}
+  .dialog .gift{font-size:44px; line-height:1; animation:bob 2.4s ease-in-out infinite}
+  .dialog h2{font-family:'Mountains of Christmas',cursive; font-size:32px; margin:8px 0 4px; color:var(--gold)}
+  .dialog .note{font-size:13px; color:rgba(255,255,255,.75); margin:0 0 16px}
+  .summary{text-align:left; background:rgba(0,0,0,.18); border:1px solid rgba(255,255,255,.15); border-radius:14px; padding:12px 14px; margin-bottom:18px}
+  .summary dt{font-size:11.5px; text-transform:uppercase; letter-spacing:.5px; color:rgba(255,255,255,.6); margin-top:10px}
+  .summary dt:first-child{margin-top:0}
+  .summary dd{margin:3px 0 0; font-size:14.5px; word-break:break-word; white-space:pre-wrap; max-height:120px; overflow:auto}
+  .actions{display:flex; gap:10px}
+  .actions button{margin-top:0; flex:1; white-space:nowrap}
+  .actions .ghost{background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.3); box-shadow:none}
+  .actions .ghost:hover{box-shadow:none; background:rgba(255,255,255,.2)}
+
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important; transition:none!important}}
 </style>
 </head>
 <body>
 <canvas id="snow"></canvas>
 <canvas id="fx"></canvas>
+<div id="confirm" role="dialog" aria-modal="true" aria-labelledby="cTitle">
+  <div class="dialog">
+    <div class="gift">🎁</div>
+    <h2 id="cTitle">Ready to send?</h2>
+    <p class="note">Double-check everything. You can only submit once.</p>
+    <dl class="summary">
+      <dt>Your email</dt><dd id="cEmail"></dd>
+      <dt>Your wish</dt><dd id="cWish"></dd>
+      <dt>Person you got</dt><dd id="cGot"></dd>
+    </dl>
+    <div class="actions">
+      <button type="button" class="ghost" id="cNo">✏️ Edit</button>
+      <button type="button" id="cYes">🎅 Send it</button>
+    </div>
+  </div>
+</div>
 <div class="lights" aria-hidden="true"></div>
 
 <form class="card" id="f" novalidate>
@@ -228,10 +265,26 @@ for (const k in fields){
 }
 
 let sending = false;
+const dlg = document.getElementById('confirm');
+function confirmSend(v){
+  document.getElementById('cEmail').textContent = v.email;
+  document.getElementById('cWish').textContent = v.wish;
+  document.getElementById('cGot').textContent = v.got_email;
+  dlg.classList.add('open'); const yes = document.getElementById('cYes'), no = document.getElementById('cNo'); yes.focus();
+  return new Promise(resolve => {
+    const done = ok => { dlg.classList.remove('open'); yes.onclick = no.onclick = dlg.onclick = null; removeEventListener('keydown', key, true); resolve(ok); };
+    const key = ev => { if (ev.key === 'Escape'){ ev.stopPropagation(); done(false); } };
+    yes.onclick = () => done(true); no.onclick = () => done(false);
+    dlg.onclick = ev => { if (ev.target === dlg) done(false); };
+    addEventListener('keydown', key, true);
+  });
+}
 card.addEventListener('submit', async e => {
   e.preventDefault();
-  if (sending) return;
+  if (sending || dlg.classList.contains('open')) return;
   if (Object.keys(render(true)).length) return;
+  const preview = Object.fromEntries(Object.entries(fields).map(([k, el]) => [k, el.value.trim()]));
+  if (!(await confirmSend(preview))){ fields.wish.focus(); return; }
   sending = true; btn.disabled = true; btn.classList.add('loading');
   btn.querySelector('.txt').textContent = 'Sending...';
   msg.className = ''; msg.textContent = '';
