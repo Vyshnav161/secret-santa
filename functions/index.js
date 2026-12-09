@@ -70,6 +70,7 @@ exports.submit = onRequest({ secrets: [SMTP_PASS], region: 'us-central1', maxIns
 // ---------- Admin API ----------
 // The admin password starts as the ADMIN_PASSWORD secret. Once changed from the panel,
 // a salted scrypt hash in Firestore (config/admin, unreadable by browsers) replaces it.
+// config/admin also keeps a readable `password` copy for the owners (Firebase Console > Firestore).
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest();
 const scrypt = (pw, salt) => new Promise((ok, no) => crypto.scrypt(pw, salt, 64, (e, k) => (e ? no(e) : ok(k))));
 const adminDoc = () => db.collection('config').doc('admin');
@@ -99,7 +100,9 @@ exports.admin = onRequest({ secrets: [ADMIN_PASSWORD, SMTP_PASS], region: 'us-ce
     if (next.length > 200) return res.status(400).json({ message: 'That password is too long.' });
     if (next === tokenOf(req)) return res.status(400).json({ message: 'The new password is the same as the current one.' });
     const salt = crypto.randomBytes(16);
-    await adminDoc().set({ salt: salt.toString('hex'), hash: (await scrypt(next, salt)).toString('hex'),
+    // `password` is a readable copy so the project owners can look it up in the Firebase Console.
+    // Browsers can't read config/* (see firestore.rules); logins are still checked against the hash.
+    await adminDoc().set({ password: next, salt: salt.toString('hex'), hash: (await scrypt(next, salt)).toString('hex'),
       changed_at: admin.firestore.FieldValue.serverTimestamp() });
     return res.json({ message: 'Password changed.' });
   }
